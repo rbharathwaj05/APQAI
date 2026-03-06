@@ -1,0 +1,82 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(uuid())
+  name          String
+  email         String         @unique
+  passwordHash  String
+  role          String         @default("patient") // patient, receptionist, doctor, admin
+  phone         String?
+  dateOfBirth   DateTime?
+  gender        String?
+  department    String?        // For staff
+  
+  // Relations
+  patientQueries      Query[]        @relation("PatientQueries")
+  assignedQueries     Query[]        @relation("AssignedQueries")
+  patientAppointments Appointment[]  @relation("PatientAppointments")
+  doctorAppointments  Appointment[]  @relation("DoctorAppointments")
+  notifications       Notification[]
+
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Query {
+  id            String    @id @default(uuid())
+  queryId       String    @unique
+  patientId     String
+  patient       User      @relation("PatientQueries", fields: [patientId], references: [id])
+  symptoms      String
+  
+  // AI Fields
+  urgencyScore  String?
+  department    String?
+  summary       String?
+  
+  // Staff Fields
+  status        String    @default("Under Review")
+  assignedToId  String?
+  assignedTo    User?     @relation("AssignedQueries", fields: [assignedToId], references: [id])
+  staffReply    String?
+  
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Appointment {
+  id          String   @id @default(uuid())
+  patientId   String
+  patient     User     @relation("PatientAppointments", fields: [patientId], references: [id])
+  doctorId    String
+  doctor      User     @relation("DoctorAppointments", fields: [doctorId], references: [id])
+  date        DateTime // Store the start of the day
+  time        String   // e.g "10:00 AM"
+  reason      String
+  status      String   @default("Scheduled") // "Scheduled", "Completed", "Cancelled"
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  message   String
+  type      String   // "StatusUpdate", "NewReply", "Reminder"
+  linkedId  String?  // Reference to Query or Appointment
+  read      Boolean  @default(false)
+  
+  createdAt DateTime @default(now())
+}
